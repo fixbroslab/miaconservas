@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Recetario Interactivo de Mia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#FFF7E8',
+                        olive: '#3F5F22',
+                        darkgreen: '#243B16',
+                        softred: '#D63A45',
+                        warmyellow: '#F5C84B',
+                        lightbeige: '#F3E1C2',
+                        darktext: '#2A241F'
+                    },
+                    fontFamily: {
+                        sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f9f9f9; color: #2A241F; -webkit-tap-highlight-color: transparent; }
+        .app-container { max-width: 480px; margin: 0 auto; background-color: #FFF7E8; min-height: 100vh; position: relative; box-shadow: 0 0 20px rgba(0,0,0,0.05); overflow-x: hidden;}
+        .tab-content { display: none; padding-bottom: 90px; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .locked-card { position: relative; overflow: hidden; }
+        .locked-card::after { content: ''; position: absolute; inset: 0; background: rgba(255, 247, 232, 0.6); backdrop-filter: blur(2px); z-index: 10; border-radius: 1rem;}
+        .locked-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20; background: #FFF7E8; padding: 12px; border-radius: 50%; box-shadow: 0 4px 15px rgba(0,0,0,0.1); color: #3F5F22; font-size: 1.5rem;}
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div class="app-container">
+        
+        <div id="login-screen" class="min-h-screen flex flex-col items-center justify-center p-6 bg-cream">
+            <div class="w-full max-w-sm bg-white rounded-3xl p-8 shadow-sm border border-lightbeige text-center">
+                <div class="w-20 h-20 bg-olive text-cream rounded-full flex items-center justify-center text-4xl mx-auto mb-5 shadow-md">🫙</div>
+                <h1 class="text-2xl font-bold text-darkgreen mb-2">Recetario Interactivo</h1>
+                <p class="text-gray-600 mb-6 text-sm">Tus conservas, guías de esterilización y precios en un solo lugar.</p>
+                
+                <div class="mb-4">
+                    <input type="text" id="login-code" placeholder="Tu clave de acceso" class="w-full text-center px-4 py-3 rounded-xl border-2 border-lightbeige focus:outline-none focus:border-olive font-bold text-darktext uppercase placeholder-gray-400 transition-colors">
+                </div>
+                <button onclick="handleLogin()" class="w-full bg-olive hover:bg-darkgreen text-cream font-bold py-3 rounded-xl transition-colors mb-4 shadow-md">
+                    Entrar al recetario
+                </button>
+                <p id="login-error" class="text-softred text-sm hidden font-medium mb-4"></p>
+                
+                <p class="text-xs text-gray-500">¿Todavía no tienes una clave?<br>Escríbeme por WhatsApp para recibirla.</p>
+            </div>
+        </div>
+
+        <div id="main-app" class="hidden">
+            
+            <header class="bg-olive text-cream p-6 rounded-b-[2.5rem] shadow-md sticky top-0 z-40">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-2xl font-bold">¡Hola! Soy Mia 😊</h2>
+                    <button onclick="logout()" class="text-xs bg-darkgreen px-3 py-1.5 rounded-full opacity-90 hover:opacity-100 font-medium">Salir</button>
+                </div>
+                <p class="text-sm opacity-90 mb-4">Tu negocio de conservas desde casa.</p>
+                <div id="tier-badge" class="inline-block px-4 py-1.5 bg-warmyellow text-darktext text-xs font-bold rounded-full shadow-sm">
+                    </div>
+            </header>
+
+            <main id="tab-inicio" class="tab-content active p-5">
+                <div class="mb-6 mt-2">
+                    <h3 class="font-bold text-darkgreen mb-3">Categorías Rápidas</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="filterCategory('Encurtidos')" class="bg-white border border-lightbeige p-4 rounded-2xl text-sm font-medium text-olive shadow-sm hover:bg-lightbeige transition-colors flex flex-col items-center gap-2"><span class="text-2xl">🥒</span> Encurtidos</button>
+                        <button onclick="filterCategory('Chutneys')" class="bg-white border border-lightbeige p-4 rounded-2xl text-sm font-medium text-olive shadow-sm hover:bg-lightbeige transition-colors flex flex-col items-center gap-2"><span class="text-2xl">🥭</span> Chutneys</button>
+                        <button onclick="filterCategory('Lujo')" class="bg-white border border-lightbeige p-4 rounded-2xl text-sm font-medium text-olive shadow-sm hover:bg-lightbeige transition-colors flex flex-col items-center gap-2"><span class="text-2xl">🧄</span> Lujo y Aceite</button>
+                        <button onclick="filterCategory('Condimentos')" class="bg-white border border-lightbeige p-4 rounded-2xl text-sm font-medium text-olive shadow-sm hover:bg-lightbeige transition-colors flex flex-col items-center gap-2"><span class="text-2xl">🧂</span> Condimentos</button>
+                    </div>
+                </div>
+
+                <h3 class="font-bold text-darkgreen mb-4 text-lg">Recetas Destacadas</h3>
+                <div id="featured-recipes" class="space-y-4"></div>
+            </main>
+
+            <main id="tab-buscar" class="tab-content p-5">
+                <h3 class="font-bold text-darkgreen mb-4 text-lg mt-2">Buscador Inteligente</h3>
+                <input type="text" id="search-input" onkeyup="handleSearch()" placeholder="Ingrediente (ej: pepino, mango, ajo)..." class="w-full px-5 py-4 rounded-2xl border-2 border-lightbeige focus:outline-none focus:border-olive mb-6 shadow-sm text-lg">
+                <div id="search-results" class="space-y-4">
+                    <p class="text-gray-500 text-sm text-center mt-10">Busca por ingrediente o categoría para encontrar recetas exactas.</p>
+                </div>
+            </main>
+
+            <main id="tab-guias" class="tab-content p-5">
+                <h3 class="font-bold text-darkgreen mb-4 text-lg mt-2">Guías Técnicas y Seguridad</h3>
+                
+                <div class="bg-white rounded-3xl p-6 mb-5 shadow-sm border border-lightbeige">
+                    <h4 class="font-bold text-olive flex items-center gap-2 mb-4 text-lg"><span class="text-2xl">🛡️</span> Los 3 Pilares de Seguridad</h4>
+                    <div class="space-y-4 text-sm text-darktext">
+                        <div class="bg-cream p-4 rounded-xl">
+                            <strong class="text-darkgreen block mb-1">1. pH por debajo de 4.6</strong>
+                            El límite seguro que impide el crecimiento del <em>Clostridium botulinum</em>. Usa siempre vinagre con al menos 5% de acidez acética.
+                        </div>
+                        <div class="bg-cream p-4 rounded-xl">
+                            <strong class="text-darkgreen block mb-1">2. Proporción 1:1 (Mínimo)</strong>
+                            Usa al menos 1 parte de vinagre por 1 parte de agua (ej: 500ml vinagre + 500ml agua). Nunca diluyas más allá de esta proporción.
+                        </div>
+                        <div class="bg-cream p-4 rounded-xl">
+                            <strong class="text-darkgreen block mb-1">3. Esterilización Obligatoria</strong>
+                            El Baño María del frasco lleno expulsa el oxígeno y crea el vacío protector.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 mb-5 shadow-sm border border-lightbeige">
+                    <h4 class="font-bold text-olive flex items-center gap-2 mb-4 text-lg"><span class="text-2xl">⚖️</span> Fórmula Base (Proporciones)</h4>
+                    <p class="text-sm mb-4">Para cada <strong>1 kg de verduras limpias y cortadas</strong>, necesitas:</p>
+                    <ul class="text-sm space-y-2 mb-4 bg-gray-50 p-4 rounded-xl">
+                        <li>💧 <strong>500 ml</strong> de Vinagre Blanco (5%)</li>
+                        <li>🚰 <strong>500 ml</strong> de Agua filtrada</li>
+                        <li>🧂 <strong>1 cda</strong> de Sal (sin yodo)</li>
+                        <li>🥄 <strong>1 cda</strong> de Azúcar</li>
+                        <li>🧄 <strong>2 a 4</strong> dientes de Ajo</li>
+                        <li>🌿 Especias al gusto (Pimienta, laurel, orégano)</li>
+                    </ul>
+                    <p class="text-xs text-gray-500 italic">Rendimiento: Aprox. 4 frascos de 300ml por cada kilo de verdura.</p>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-lightbeige">
+                    <h4 class="font-bold text-olive flex items-center gap-2 mb-3 text-lg"><span class="text-2xl">🔊</span> Prueba del Vácuo</h4>
+                    <p class="text-sm">Después de enfriar el frasco (mínimo 12h), presiona el centro de la tapa. <strong>Si no cede y no hace "clic"</strong>, el vacío se formó correctamente. Si hace clic, refrigera y consume en 5 días.</p>
+                </div>
+            </main>
+
+            <main id="tab-vender" class="tab-content p-5">
+                <h3 class="font-bold text-darkgreen mb-4 text-lg mt-2">Negocio y Ventas</h3>
+                
+                <div class="bg-darkgreen text-cream rounded-3xl p-6 mb-5 shadow-md">
+                    <h4 class="font-bold text-warmyellow mb-3 text-lg">💰 Fijación de Precios</h4>
+                    <p class="text-sm mb-4 opacity-90">Basado en un costo promedio de $55 MXN por frasco de 300g (incluyendo ingredientes, frasco, etiqueta y tu mano de obra).</p>
+                    <div class="space-y-3 text-sm">
+                        <div class="flex justify-between items-center border-b border-olive pb-2">
+                            <span>Conserva Básica (Venta directa)</span>
+                            <span class="font-bold text-warmyellow">$99 - $110</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-olive pb-2">
+                            <span>Gourmet (Redes sociales, Ferias)</span>
+                            <span class="font-bold text-warmyellow">$125 - $149</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-olive pb-2">
+                            <span>Premium (Aceites, Trufas, Lujo)</span>
+                            <span class="font-bold text-warmyellow">$169 - $220</span>
+                        </div>
+                        <div class="flex justify-between items-center pt-1">
+                            <span>Kits (3 mini frascos p/ Regalo)</span>
+                            <span class="font-bold text-warmyellow">$199 - $249</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 mb-5 shadow-sm border border-lightbeige">
+                    <h4 class="font-bold text-olive mb-3 text-lg">📸 El Visual Vende</h4>
+                    <ul class="text-sm space-y-3 mb-4">
+                        <li><strong>Mesa Servida:</strong> No publiques solo el frasco. Muestra tu cebolla morada sobre un buen taco, o el chutney con queso Brie. El contexto genera hambre.</li>
+                        <li><strong>Estados de WhatsApp:</strong> Muestra el vapor de la esterilización o el sonido del "pop" al cerrar. Genera confianza artesanal.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-lightbeige relative">
+                    <h4 class="font-bold text-olive mb-3 text-lg">🏷️ Etiquetas y Cross-Selling</h4>
+                    <p class="text-sm mb-4">Añade en tu etiqueta sugerencias de maridaje (ej: "Ideal para carnes de cerdo"). Debe incluir peso neto, fecha de fabricación y "No contiene gluten".</p>
+                    
+                    <div id="etiquetas-locked" class="hidden absolute inset-0 bg-cream bg-opacity-95 backdrop-blur-sm rounded-3xl flex flex-col items-center justify-center p-6 text-center z-10 border border-lightbeige">
+                        <span class="text-4xl mb-3 shadow-sm bg-white rounded-full p-3 text-olive">🔒</span>
+                        <p class="font-bold text-darkgreen text-lg mb-2">Estrategias Premium</p>
+                        <p class="text-sm mb-4 text-gray-600">Ideas para Kits de Regalo, etiquetas descargables y Club de Suscripción.</p>
+                        <button onclick="showUpgradeModal('Completo')" class="bg-warmyellow hover:bg-yellow-500 transition-colors text-darktext font-bold px-6 py-3 rounded-xl shadow-md w-full max-w-[250px]">Desbloquear Material</button>
+                    </div>
+                    
+                    <div class="bg-lightbeige bg-opacity-40 p-4 rounded-xl border border-lightbeige text-sm italic">
+                        "Estrategia de Kits: Prepara cajas temáticas para el Día de las Madres o Navidad. Representan hasta el 40% de las ganancias anuales."
+                    </div>
+                </div>
+            </main>
+
+            <main id="tab-acceso" class="tab-content p-5">
+                <h3 class="font-bold text-darkgreen mb-4 text-lg mt-2">Tu Nivel de Acceso</h3>
+                <div id="upgrade-content"></div>
+            </main>
+
+            <nav class="fixed bottom-0 w-full max-w-[480px] bg-white border-t border-lightbeige flex justify-around pb-6 pt-3 px-2 z-40 rounded-t-3xl shadow-[0_-10px_25px_rgba(0,0,0,0.05)]">
+                <button onclick="switchTab('inicio')" class="nav-btn text-olive flex flex-col items-center gap-1 opacity-50 hover:opacity-100 transition-opacity w-16" data-tab="inicio">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                    <span class="text-[10px] font-bold">Inicio</span>
+                </button>
+                <button onclick="switchTab('buscar')" class="nav-btn text-olive flex flex-col items-center gap-1 opacity-50 hover:opacity-100 transition-opacity w-16" data-tab="buscar">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <span class="text-[10px] font-bold">Buscar</span>
+                </button>
+                <button onclick="switchTab('guias')" class="nav-btn text-olive flex flex-col items-center gap-1 opacity-50 hover:opacity-100 transition-opacity w-16" data-tab="guias">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    <span class="text-[10px] font-bold">Guías</span>
+                </button>
+                <button onclick="switchTab('vender')" class="nav-btn text-olive flex flex-col items-center gap-1 opacity-50 hover:opacity-100 transition-opacity w-16" data-tab="vender">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span class="text-[10px] font-bold">Vender</span>
+                </button>
+                <button onclick="switchTab('acceso')" class="nav-btn text-olive flex flex-col items-center gap-1 opacity-50 hover:opacity-100 transition-opacity w-16" data-tab="acceso">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+                    <span class="text-[10px] font-bold">Acceso</span>
+                </button>
+            </nav>
+        </div>
+
+        <div id="recipe-modal" class="fixed inset-0 bg-cream z-50 overflow-y-auto hidden pb-20">
+            <div class="max-w-[480px] mx-auto bg-cream min-h-screen relative">
+                <button onclick="closeModal('recipe-modal')" class="absolute top-5 left-5 bg-white p-3 rounded-full shadow-md text-olive z-10 hover:bg-gray-50">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                </button>
+                
+                <div class="h-56 bg-olive rounded-b-[3rem] w-full flex items-center justify-center text-7xl shadow-inner">
+                    <span id="rm-icon">🫙</span>
+                </div>
+                
+                <div class="p-6 -mt-12 relative z-10">
+                    <div class="bg-white rounded-3xl p-7 shadow-md border border-lightbeige">
+                        <div class="flex justify-between items-start mb-2">
+                            <span id="rm-category" class="text-xs font-bold text-softred uppercase tracking-widest bg-red-50 px-3 py-1 rounded-lg">Categoría</span>
+                        </div>
+                        <h2 id="rm-title" class="text-2xl font-bold text-darkgreen mt-2 mb-3 leading-tight">Título</h2>
+                        <p id="rm-desc" class="text-sm text-gray-600 mb-5 pb-5 border-b border-lightbeige leading-relaxed">Descripción</p>
+                        
+                        <h3 class="font-bold text-olive mb-3 flex items-center gap-2 text-lg"><span>🛒</span> Ingredientes</h3>
+                        <ul id="rm-ingredients" class="list-disc pl-5 text-sm text-darktext space-y-2 mb-6 marker:text-olive"></ul>
+                        
+                        <h3 class="font-bold text-olive mb-3 flex items-center gap-2 text-lg"><span>👩🏻‍🍳</span> Preparación</h3>
+                        <ol id="rm-steps" class="list-decimal pl-5 text-sm text-darktext space-y-3 mb-6 marker:font-bold marker:text-olive"></ol>
+                        
+                        <div class="bg-cream rounded-2xl p-5 border border-lightbeige space-y-4 shadow-sm">
+                            <div>
+                                <h4 class="font-bold text-xs text-softred uppercase flex items-center gap-1.5 tracking-wider"><span class="text-base">🌡️</span> Conservación y Vida Útil</h4>
+                                <p id="rm-sterilization" class="text-sm text-darktext mt-1.5 font-medium"></p>
+                            </div>
+                            <div class="pt-3 border-t border-lightbeige">
+                                <h4 class="font-bold text-xs text-olive uppercase flex items-center gap-1.5 tracking-wider"><span class="text-base">💰</span> Potencial de Venta</h4>
+                                <p id="rm-selling" class="text-sm text-darktext mt-1.5"></p>
+                                <p id="rm-price" class="text-sm font-bold text-darkgreen mt-2 bg-white px-3 py-2 rounded-lg border border-lightbeige inline-block"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="locked-modal" class="fixed inset-0 bg-black bg-opacity-70 z-50 flex flex-col justify-end hidden backdrop-blur-sm">
+            <div class="bg-cream w-full max-w-[480px] mx-auto rounded-t-[2.5rem] p-8 pb-12 shadow-2xl transform transition-transform translate-y-full" id="locked-modal-content">
+                <button onclick="closeModal('locked-modal')" class="absolute top-5 right-5 text-gray-400 hover:text-darktext p-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+                
+                <div class="w-20 h-20 bg-white rounded-full flex items-center justify-center text-4xl mx-auto mb-5 shadow-md border border-lightbeige text-softred">🔒</div>
+                
+                <h2 id="lm-title" class="text-2xl font-bold text-darkgreen text-center mb-3">Contenido Bloqueado</h2>
+                <p id="lm-text" class="text-sm text-gray-600 text-center mb-8 px-2 leading-relaxed">Necesitas mejorar tu acceso para ver esto.</p>
+                
+                <button onclick="openWhatsAppUpgrade()" class="w-full bg-olive hover:bg-darkgreen text-white font-bold py-4 rounded-xl shadow-lg transition-colors mb-3 flex items-center justify-center gap-3 text-lg">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+                    <span id="lm-cta">Desbloquear por WhatsApp</span>
+                </button>
+                <p class="text-xs text-center text-gray-500 font-medium mt-4">Pídele a Mia tu clave directamente.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const WHATSAPP_NUMBER = "5210000000000";
+
+        // BD de Recetas reales extraídas del manual "100 Recetas Conservas Caseras"
+        const RECIPES = [
+            // LIMITADAS
+            { id: 1, tierRequired: 'limited', title: "Encurtido de Pepino Clásico", category: "Encurtidos", tags: ["clásico", "hamburguesas", "básico"], description: "El encurtido de entrada, esencial para cualquier línea comercial. Equilibrio perfecto entre dulce y ácido.", ingredients: ["1kg Pepino japonés en rodajas (0.5cm)", "500ml Vinagre de manzana (5%)", "400ml Agua filtrada", "100g Azúcar cristal", "30g Sal marina", "10g Semillas de mostaza amarilla", "5g Granos de pimienta negra"], steps: ["Mezcle vinagre, agua, azúcar, sal y especias. Lleve a ebullición.", "Lave y corte los pepinos en rodajas uniformes.", "Acomode en frascos esterilizados, apretando levemente.", "Vierta la salmuera hirviendo cubriendo totalmente.", "Cierre y haga baño maría por 15 minutos."], sterilizationTip: "Vida útil: 1 año cerrado / 30 días tras abrir. Deje las rodajas en hielo por 2h antes de envasar para un encurtido extra crujiente.", sellingIdea: "Véndelo como acompañamiento indispensable para hamburgueserías artesanales.", suggestedPrice: "Precio base sugerido: $99 - $110 MXN" },
+            { id: 2, tierRequired: 'limited', title: "Cebolla Morada con Hibisco", category: "Encurtidos", tags: ["tacos", "colorido", "antioxidante"], description: "Una de las conservas más vendibles por su visual 'rosa intenso' natural aportado por la flor de jamaica (hibisco).", ingredients: ["500g Cebollas moradas (rebanadas media luna)", "300ml Vinagre de vino tinto", "200ml Agua filtrada", "50g Azúcar cristal", "15g Sal marina", "10g Flores de hibisco deshidratadas", "5 granos Pimienta de Jamaica"], steps: ["Hierva vinagre, agua, azúcar y sal con el hibisco hasta que el almíbar quede muy oscuro.", "Vierta el almíbar caliente sobre las cebollas rebanadas en un tazón.", "Espere 10 min para que se marchiten levemente y acomode en el frasco.", "Complete con el almíbar y cierre herméticamente."], sterilizationTip: "Vida útil: 6 meses cerrado / 20 días tras abrir.", sellingIdea: "El color rosa brillante atrae mucho la atención. Tómale fotos sobre un taco para tus redes.", suggestedPrice: "Precio base sugerido: $110 MXN" },
+            { id: 3, tierRequired: 'limited', title: "Zanahoria Baby con Comino", category: "Encurtidos", tags: ["rentable", "crujiente"], description: "La campeona de margen de ganancia. Insumo de bajo costo con técnica de blanqueado para máxima crocancia.", ingredients: ["800g Zanahorias baby (o palitos)", "400ml Vinagre de alcohol blanco", "400ml Agua filtrada", "25g Sal marina", "20g Azúcar", "1 cda Semillas de cilantro", "1 cdita Semillas de comino"], steps: ["Blanquee las zanahorias: hierva por 2 min y sumerja en agua con hielo inmediatamente.", "Prepare la salmuera hirviendo vinagre, agua, sal, azúcar y especias.", "Acomode las zanahorias verticalmente en el frasco.", "Cubra con salmuera caliente y haga el vacío."], sterilizationTip: "Vida útil: 1 año cerrado. Use especias enteras, nunca en polvo, para no enturbiar el líquido.", sellingIdea: "Producto de alto margen. Acomoda las zanahorias en vertical para una 'arquitectura' visual premium.", suggestedPrice: "Precio base sugerido: $99 MXN" },
+            { id: 4, tierRequired: 'limited', title: "Coliflor al Curry", category: "Encurtidos", tags: ["exótico", "colorido"], description: "El curry tiñe la coliflor de un amarillo vibrante. Llama la atención en cualquier vitrina.", ingredients: ["1kg Floretes de coliflor pequeños", "600ml Vinagre de manzana", "200ml Agua filtrada", "120g Azúcar demerara", "20g Sal marina", "15g Curry en polvo (buena calidad)", "10g Semillas de mostaza"], steps: ["Cocine la coliflor al vapor por solo 3 minutos (debe estar firme).", "Hierva los líquidos con azúcar, sal y especias, disolviendo bien el curry.", "Coloque la coliflor en el frasco.", "Cubra con el almíbar amarillo hirviendo."], sterilizationTip: "Vida útil: 8 meses cerrado / 15 días tras abrir.", sellingIdea: "Agregue un chile de árbol entero para un contraste rojo y amarillo. Destaca en estantes.", suggestedPrice: "Precio sugerido: $125 MXN" },
+            
+            // COMPLETAS
+            { id: 5, tierRequired: 'complete', title: "Chutney de Mango Tradicional", category: "Chutneys", tags: ["agridulce", "indio", "carnes"], description: "La puerta de entrada a los condimentos indios. Dulce, ácido y levemente picante.", ingredients: ["1kg Mango en cubos (sin fibras)", "300g Azúcar demerara", "200ml Vinagre de manzana", "1 Cebolla morada picada", "20g Jengibre rallado", "1 cda Semillas de mostaza", "Pizca de chile de árbol"], steps: ["En una olla de fondo grueso, coloque todos los ingredientes.", "Cocine a fuego bajo por aprox. 45 minutos, revolviendo ocasionalmente.", "Espere hasta que el mango comience a deshacerse y el almíbar espese (punto de mermelada).", "Envase en caliente para generar el vacío."], sterilizationTip: "Vida útil: 1 año cerrado / 30 días tras abrir.", sellingIdea: "Perfecto para cross-selling: recomiéndalo para acompañar queso Brie o lomo de cerdo.", suggestedPrice: "Precio Gourmet: $135 - $149 MXN" },
+            { id: 6, tierRequired: 'complete', title: "Relish de Pepino Clásico (Sweet Relish)", category: "Chutneys", tags: ["hotdogs", "dulce", "clásico"], description: "Condimento picadito ideal para hot-dogs. El secreto está en la técnica de escurrir los vegetales.", ingredients: ["500g Pepino japonés en cubos minúsculos", "1 Cebolla blanca picada", "1 Pimiento rojo picado", "200ml Vinagre de manzana", "150g Azúcar", "20g Sal"], steps: ["Deje los vegetales en colador con la sal por 1 hora para soltar el agua.", "Enjuague y exprima muy bien.", "Hierve el vinagre con el azúcar y agregue los vegetales.", "Cocine por SOLO 10 min. Envase."], sterilizationTip: "Vida útil: 1 año cerrado / 30 días tras abrir. Cocción corta asegura la textura.", sellingIdea: "Ideal para alianzas con hamburgueserías gourmet locales.", suggestedPrice: "Precio Gourmet: $125 MXN" },
+            { id: 7, tierRequired: 'complete', title: "Mix Juliana", category: "Encurtidos", tags: ["mosaico", "visual"], description: "Selección de vegetales gourmet en palitos que curan por igual y crean un mosaico vibrante.", ingredients: ["300g Zanahoria", "300g Ejotes", "300g Nabo", "Salmuera 50/50 (Vinagre de alcohol y agua)", "Sal y azúcar al gusto"], steps: ["Corte todos los vegetales del mismo tamaño (juliana).", "Blanquee por 1 minuto.", "Mezcle y acomode en los frascos creando el mosaico de colores.", "Cubra con el almíbar caliente."], sterilizationTip: "Vida útil: 1 año cerrado / 30 días tras abrir.", sellingIdea: "El corte en Juliana le da un toque sofisticado. Véndelo como artículo premium de regalo.", suggestedPrice: "Precio Gourmet: $130 MXN" },
+            { id: 8, tierRequired: 'complete', title: "Jalapeños en Rodajas", category: "Encurtidos", tags: ["picante", "hamburguesas"], description: "A diferencia de las salsas, preservamos la fibra del chile. Indispensable para comida picante.", ingredients: ["500g Chiles jalapeño frescos", "300ml Vinagre de alcohol blanco", "200ml Agua filtrada", "30g Azúcar cristal", "15g Sal marina", "2 dientes de ajo machacados", "5g Semillas de cilantro"], steps: ["Rebane los chiles con semillas (0.5cm). ¡Use guantes!", "Hierva la salmuera con el ajo y cilantro.", "Eche los chiles hirviendo por solo 30 segundos y apague el fuego.", "Envase inmediatamente."], sterilizationTip: "Vida útil: 1 año cerrado. No sobre-cocinar para que no queden blandos.", sellingIdea: "El producto más versátil y fácil de vender en México.", suggestedPrice: "Precio base: $110 MXN" },
+            { id: 9, tierRequired: 'complete', title: "Caponata Siciliana Especial", category: "Encurtidos", tags: ["berenjena", "antipasto"], description: "La reina de los antipastos, enriquecida con pasas y nueces de la India para un contraste de texturas.", ingredients: ["2 Berenjenas grandes rebanadas", "1 Pimiento rojo", "1 Cebolla mediana", "100g Aceitunas verdes", "50g Pasas y 50g Nueces de la India", "50ml Vinagre", "300ml Aceite de oliva"], steps: ["Deshidrate la berenjena con sal por 1h y exprima bien (quita el amargor).", "Sofría cebolla y pimiento, agregue berenjena y vinagre.", "Cocine hasta marchitar, agregue pasas, nueces, aceitunas y orégano.", "Envase y complete con aceite hasta cubrir todo."], sterilizationTip: "Vida útil: 5 meses cerrado / 15 días refrigerado. Instruya a mantener el aceite sobre los vegetales al abrir.", sellingIdea: "Antipasto clásico. Sugiérelo con panes de fermentación natural.", suggestedPrice: "Precio Gourmet: $149 MXN" },
+            { id: 10, tierRequired: 'complete', title: "Betabel Agridulce con Clavo y Canela", category: "Encurtidos", tags: ["terroso", "especias"], description: "Receta clásica que gana aires gourmet con especias dulces que realzan el sabor terroso de la raíz.", ingredients: ["1kg Betabeles medianos (cocidos al dente)", "500ml Vinagre de vino tinto", "150g Azúcar demerara", "10g Sal marina", "3 Clavos de olor", "1 raja de canela"], steps: ["Cocine los betabeles con cáscara, pele y rebane en rodajas o cubos.", "Hierva el vinagre, azúcar, sal y especias.", "Acomode el betabel en los frascos.", "Cubra con la salmuera caliente."], sterilizationTip: "Vida útil: 1 año cerrado / 30 días tras abrir.", sellingIdea: "Visual de color profundo y belleza natural. Ideal para ensaladas sofisticadas.", suggestedPrice: "Precio Gourmet: $125 MXN" },
+
+            // VIP
+            { id: 11, tierRequired: 'vip', title: "Ajo Confitado con Finas Hierbas", category: "Lujo", tags: ["aceite", "premium", "suave"], description: "Producto premium. El ajo pierde el aliento fuerte y gana textura de mantequilla para untar.", ingredients: ["500g Dientes de ajo pelados", "400ml Aceite de oliva extra virgen", "3 ramas de tomillo y 3 de romero", "5g Pimienta negra en granos", "5g Sal marina"], steps: ["En una olla pequeña, coloque el ajo, aceite, hierbas y pimienta.", "Cocine a fuego muy bajo (sin burbujas grandes) por 40-50 min.", "Cuando el ajo esté suave al tacto, envase.", "Asegure que el aceite cubra todo el producto."], sterilizationTip: "Refrigeración obligatoria. Consumir en 3 meses. El aceite aísla el oxígeno, no debe quedar humedad.", sellingIdea: "Vende en frascos pequeños a precio alto. El aceite sobrante es un artículo premium aromatizado.", suggestedPrice: "Precio Premium: $180 - $220 MXN" },
+            { id: 12, tierRequired: 'vip', title: "Tomate Cherry Confitado", category: "Lujo", tags: ["aceite", "pastas"], description: "Tomates que explotan sabor. El aceite de cocción se convierte en un artículo extra de venta.", ingredients: ["500g Tomate cherry (grape)", "400ml Aceite de oliva", "6 Dientes de ajo enteros", "Ramas de tomillo", "Flor de sal"], steps: ["Coloque tomates, ajo y hierbas en refractario y cubra con aceite.", "Lleve al horno bajo (140°C) por 1h hasta que las pieles se agrieten.", "Envase caliente con todo el aceite."], sterilizationTip: "Vida útil: 3 meses cerrado / 15 días refrigerado tras abrir.", sellingIdea: "Acompañamiento de lujo para burratas y pastas artesanales.", suggestedPrice: "Precio Premium: $190 MXN" },
+            { id: 13, tierRequired: 'vip', title: "Champiñones París Trufados", category: "Lujo", tags: ["trufa", "confit", "exclusivo"], description: "El ítem de mayor ticket promedio. El aceite de trufa transforma champiñones en un producto gourmet.", ingredients: ["500g Champiñones París frescos", "300ml Aceite de oliva", "1 cda de aceite de trufa negra", "Sal y ajo laminado"], steps: ["Horno bajo (120°C) con aceite y ajo por 1 hora.", "Al retirar del horno, agregue el aceite de trufa.", "Envase aún caliente para que el calor libere los aromas."], sterilizationTip: "Vida útil: 3 meses cerrado / 10 días refrigerado.", sellingIdea: "Justifica un precio hasta 3 veces mayor. Público: restaurantes fine dining.", suggestedPrice: "Precio Premium: $220+ MXN" },
+            { id: 14, tierRequired: 'vip', title: "Corazones de Alcachofa en Aceite", category: "Lujo", tags: ["alcachofa", "fino"], description: "Representan la cima de la línea gourmet y tienen el mayor ticket promedio.", ingredients: ["500g Corazones de alcachofa", "300ml Vinagre de vino blanco y 300ml Agua", "Sal", "300ml Aceite de oliva", "Finas hierbas mixtas"], steps: ["Hierva los corazones en agua y vinagre por 10 min.", "Escurra y seque PERFECTAMENTE (paso vital para la conservación en aceite).", "Coloque en frascos con hierbas y cubra con aceite."], sterilizationTip: "Secar completamente antes de envasar es el secreto para evitar contaminación en aceite.", sellingIdea: "Producto de nicho de alto valor. Empaque elegante recomendado.", suggestedPrice: "Precio Premium: $200 - $250 MXN" },
+            { id: 15, tierRequired: 'vip', title: "Chimichurri Fresco en Conserva", category: "Condimentos", tags: ["asados", "salsas"], description: "Salsa lista que dura meses. El secreto es la hidratación previa en vinagre.", ingredients: ["1 taza Perejil picado", "1 cda Orégano seco y 1 cda Chile de árbol", "3 dientes de ajo", "50ml Vinagre", "Aceite de oliva para completar"], steps: ["Mezcle perejil, orégano, chile y ajo en el frasco.", "Agregue el vinagre y deje hidratar las hierbas por 10 min (esto evita que el aceite las deje duras).", "Complete con aceite hasta cubrir todo."], sterilizationTip: "1 año cerrado / 3 meses refrigerado. La mayor vida útil.", sellingIdea: "Indispensable para asados. Gran aliado para Cross-selling en carnicerías.", suggestedPrice: "Precio Gourmet: $149 MXN" }
+        ];
+
+        const CODES = {
+            'MIA50': 'limited', 'MIA-DEG-7K2X9': 'limited', 'CASERAS': 'limited',
+            'MIAPLUS': 'complete', 'MIA-COM-A4B8Y': 'complete', 'COMPLETO': 'complete',
+            'MIAVIP': 'vip', 'MIA-VIP-MX260': 'vip', 'VIP350': 'vip'
+        };
+
+        let currentTier = null; 
+
+        function initApp() {
+            const savedTier = localStorage.getItem('miaAccessTier');
+            if (savedTier) {
+                currentTier = savedTier;
+                showApp();
+            } else {
+                document.getElementById('login-screen').classList.remove('hidden');
+                document.getElementById('main-app').classList.add('hidden');
+            }
+        }
+
+        function handleLogin() {
+            const codeInput = document.getElementById('login-code').value.trim().toUpperCase();
+            const errorEl = document.getElementById('login-error');
+            
+            if (CODES[codeInput]) {
+                currentTier = CODES[codeInput];
+                localStorage.setItem('miaAccessTier', currentTier);
+                localStorage.setItem('miaAccessCode', codeInput);
+                errorEl.classList.add('hidden');
+                showApp();
+            } else {
+                errorEl.innerText = "Esa clave no parece correcta. Verifica e intenta de nuevo.";
+                errorEl.classList.remove('hidden');
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('miaAccessTier');
+            localStorage.removeItem('miaAccessCode');
+            location.reload();
+        }
+
+        function showApp() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            
+            const badge = document.getElementById('tier-badge');
+            if (currentTier === 'limited') {
+                badge.innerText = "Acceso Prueba";
+                badge.className = "inline-block px-4 py-1.5 bg-white text-olive text-xs font-bold rounded-full shadow-sm";
+            } else if (currentTier === 'complete') {
+                badge.innerText = "Acceso Completo";
+                badge.className = "inline-block px-4 py-1.5 bg-warmyellow text-darktext text-xs font-bold rounded-full shadow-sm";
+            } else if (currentTier === 'vip') {
+                badge.innerText = "Acceso VIP 🌟";
+                badge.className = "inline-block px-4 py-1.5 bg-darktext text-warmyellow text-xs font-bold rounded-full shadow-sm";
+            }
+
+            updateVenderTab();
+            buildUpgradeSection();
+            renderRecipes(RECIPES, 'featured-recipes');
+            switchTab('inicio');
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if(btn.dataset.tab === tabId) {
+                    btn.classList.remove('opacity-50');
+                    btn.classList.add('opacity-100');
+                } else {
+                    btn.classList.add('opacity-50');
+                    btn.classList.remove('opacity-100');
+                }
+            });
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+        function renderRecipes(recipesArray, containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+
+            if (recipesArray.length === 0) {
+                container.innerHTML = `<p class="text-gray-500 text-sm text-center py-6">No se encontraron recetas.</p>`;
+                return;
+            }
+
+            recipesArray.forEach(recipe => {
+                const isLocked = !canAccess(recipe.tierRequired);
+                const card = document.createElement('div');
+                card.className = `bg-white border border-lightbeige rounded-3xl p-5 shadow-sm flex flex-col ${isLocked ? 'locked-card' : ''}`;
+                
+                let lockIconHtml = isLocked ? `<div class="locked-icon">🔒</div>` : '';
+                let btnHtml = isLocked 
+                    ? `<button class="mt-4 w-full bg-lightbeige text-darkgreen font-bold py-3 rounded-xl text-sm transition-colors" onclick="showUpgradeModal('${recipe.tierRequired}')">Desbloquear</button>`
+                    : `<button class="mt-4 w-full bg-cream border-2 border-olive text-olive hover:bg-olive hover:text-cream font-bold py-3 rounded-xl text-sm transition-colors" onclick="openRecipe(${recipe.id})">Ver receta completa</button>`;
+
+                card.innerHTML = `
+                    ${lockIconHtml}
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-[10px] font-bold text-softred uppercase tracking-widest bg-red-50 px-2 py-1 rounded-md">${recipe.category}</span>
+                    </div>
+                    <h4 class="font-bold text-darkgreen text-xl leading-tight mb-2">${recipe.title}</h4>
+                    <p class="text-sm text-gray-500 mb-4 line-clamp-2 leading-relaxed">${recipe.description}</p>
+                    <div class="flex flex-wrap gap-1.5 mt-auto">
+                        ${recipe.tags.slice(0,3).map(t => `<span class="text-[10px] bg-gray-100 text-gray-600 px-2 py-1 rounded-md font-medium">#${t}</span>`).join('')}
+                    </div>
+                    ${btnHtml}
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function handleSearch() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            if (query.length < 2) {
+                document.getElementById('search-results').innerHTML = '<p class="text-gray-500 text-sm text-center mt-10">Busca por ingrediente o categoría para encontrar recetas exactas.</p>';
+                return;
+            }
+
+            const results = RECIPES.filter(r => 
+                r.title.toLowerCase().includes(query) ||
+                r.category.toLowerCase().includes(query) ||
+                r.ingredients.some(i => i.toLowerCase().includes(query)) ||
+                r.tags.some(t => t.toLowerCase().includes(query))
+            );
+            renderRecipes(results, 'search-results');
+        }
+
+        function filterCategory(cat) {
+            switchTab('buscar');
+            document.getElementById('search-input').value = cat;
+            handleSearch();
+        }
+
+        function canAccess(requiredTier) {
+            if (currentTier === 'vip') return true;
+            if (currentTier === 'complete' && (requiredTier === 'limited' || requiredTier === 'complete')) return true;
+            if (currentTier === 'limited' && requiredTier === 'limited') return true;
+            return false;
+        }
+
+        function updateVenderTab() {
+            const lockedDiv = document.getElementById('etiquetas-locked');
+            if (currentTier === 'limited') {
+                lockedDiv.classList.remove('hidden');
+            } else {
+                lockedDiv.classList.add('hidden');
+            }
+        }
+
+        function buildUpgradeSection() {
+            const container = document.getElementById('upgrade-content');
+            let html = '';
+
+            if (currentTier === 'limited') {
+                html = `
+                    <div class="bg-white rounded-3xl p-8 shadow-sm border border-lightbeige text-center">
+                        <div class="text-5xl mb-4">⭐</div>
+                        <h4 class="font-bold text-darkgreen text-2xl mb-3">Desbloquea el Acceso Completo</h4>
+                        <p class="text-sm text-gray-600 mb-6 leading-relaxed">Actualmente tienes la versión de prueba. Con el acceso completo obtienes:</p>
+                        <ul class="text-sm text-left text-darktext space-y-3 mb-8 bg-cream p-6 rounded-2xl">
+                            <li class="flex items-center gap-2"><span>✅</span> <span>Recetas de Chutneys y Relishes</span></li>
+                            <li class="flex items-center gap-2"><span>✅</span> <span>Buscador inteligente liberado</span></li>
+                            <li class="flex items-center gap-2"><span>✅</span> <span>Técnicas de Cross-Selling</span></li>
+                            <li class="flex items-center gap-2"><span>✅</span> <span>Precios Gourmet sugeridos</span></li>
+                        </ul>
+                        <button onclick="openWhatsAppUpgrade('completo')" class="w-full bg-olive hover:bg-darkgreen transition-colors text-white font-bold py-4 rounded-xl shadow-md text-lg">Pedir clave completa</button>
+                    </div>
+                `;
+            } else if (currentTier === 'complete') {
+                html = `
+                    <div class="bg-darkgreen rounded-3xl p-8 shadow-md text-center text-cream">
+                        <div class="text-5xl mb-4">🌟</div>
+                        <h4 class="font-bold text-warmyellow text-2xl mb-3">Sube a Nivel VIP</h4>
+                        <p class="text-sm opacity-90 mb-6 leading-relaxed">Descubre las conservas de lujo para regalos y el mayor margen de ganancia.</p>
+                        <ul class="text-sm text-left space-y-3 mb-8 bg-olive p-6 rounded-2xl border border-gray-600">
+                            <li class="flex items-center gap-2"><span>💎</span> <span>Conservas en Aceite de Oliva</span></li>
+                            <li class="flex items-center gap-2"><span>💎</span> <span>Ajo Trufado y Tomate Confit</span></li>
+                            <li class="flex items-center gap-2"><span>💎</span> <span>Condimentos y Chimichurri</span></li>
+                            <li class="flex items-center gap-2"><span>💎</span> <span>Guía de Kits para Fiestas</span></li>
+                        </ul>
+                        <button onclick="openWhatsAppUpgrade('vip')" class="w-full bg-warmyellow hover:bg-yellow-500 transition-colors text-darktext font-bold py-4 rounded-xl shadow-md text-lg">Pedir acceso VIP</button>
+                    </div>
+                `;
+            } else {
+                html = `
+                    <div class="bg-cream rounded-3xl p-8 shadow-sm border border-lightbeige text-center">
+                        <div class="text-6xl mb-4">👑</div>
+                        <h4 class="font-bold text-darkgreen text-2xl mb-3">Eres Nivel VIP</h4>
+                        <p class="text-sm text-gray-600 leading-relaxed">Ya tienes el acceso total al recetario, guías de precios y técnicas de lujo. Guarda esta página en el inicio de tu celular para fácil acceso.</p>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        function openRecipe(id) {
+            const recipe = RECIPES.find(r => r.id === id);
+            if(!recipe) return;
+
+            document.getElementById('rm-category').innerText = recipe.category;
+            document.getElementById('rm-title').innerText = recipe.title;
+            document.getElementById('rm-desc').innerText = recipe.description;
+            
+            let icon = "🫙";
+            if(recipe.category.includes('Chutneys')) icon = "🥭";
+            if(recipe.category.includes('Lujo')) icon = "🧄";
+            if(recipe.category.includes('Condimentos')) icon = "🧂";
+            document.getElementById('rm-icon').innerText = icon;
+
+            document.getElementById('rm-ingredients').innerHTML = recipe.ingredients.map(i => `<li>${i}</li>`).join('');
+            document.getElementById('rm-steps').innerHTML = recipe.steps.map(s => `<li>${s}</li>`).join('');
+            
+            document.getElementById('rm-sterilization').innerText = recipe.sterilizationTip;
+            document.getElementById('rm-selling').innerText = recipe.sellingIdea;
+            document.getElementById('rm-price').innerText = recipe.suggestedPrice;
+
+            document.getElementById('recipe-modal').classList.remove('hidden');
+        }
+
+        function showUpgradeModal(requiredTier) {
+            const titleEl = document.getElementById('lm-title');
+            const textEl = document.getElementById('lm-text');
+            const ctaEl = document.getElementById('lm-cta');
+            
+            if(currentTier === 'limited') {
+                titleEl.innerText = "Material del Acceso Completo";
+                textEl.innerText = "Ahora mismo tienes la versión de prueba. Con el acceso completo desbloqueas chutneys, estrategias de precio avanzadas y venta cruzada.";
+                ctaEl.innerText = "Pedir clave completa por WhatsApp";
+                document.getElementById('locked-modal').dataset.upgradeType = 'completo';
+            } else {
+                titleEl.innerText = "Material de la Línea VIP";
+                textEl.innerText = "El acceso VIP incluye recetas confitadas en aceite, champiñones trufados y técnicas premium para maximizar tu margen de ganancia.";
+                ctaEl.innerText = "Pedir acceso VIP por WhatsApp";
+                document.getElementById('locked-modal').dataset.upgradeType = 'vip';
+            }
+
+            const modal = document.getElementById('locked-modal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('locked-modal-content').classList.remove('translate-y-full');
+            }, 10);
+        }
+
+        function closeModal(modalId) {
+            if(modalId === 'locked-modal') {
+                document.getElementById('locked-modal-content').classList.add('translate-y-full');
+                setTimeout(() => { document.getElementById(modalId).classList.add('hidden'); }, 300);
+            } else {
+                document.getElementById(modalId).classList.add('hidden');
+            }
+        }
+
+        function openWhatsAppUpgrade(typeOverride) {
+            let type = typeOverride || document.getElementById('locked-modal').dataset.upgradeType;
+            let msg = `Hola Mia, quiero desbloquear el acceso ${type} del recetario.`;
+            let encodedMsg = encodeURIComponent(msg);
+            window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodedMsg}`, '_blank');
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
